@@ -1,6 +1,6 @@
 = Virtual Machine Isolation
 :description: Learn how to isolate virtual machines using subnet access control lists and Kubernetes network policies in a virtual switch network
-:revdate: 2026-10-07
+:revdate: 2026-12-07
 :page-revdate: {revdate}
 
 [NOTE]
@@ -155,6 +155,20 @@ Kube-OVN automatically adds the gateway address `172.20.10.1` to the `excludeIps
     provider: vswitch1.default.ovn
     vpc: vpc1
 ----
+
+== Security groups
+
+{harvester-product-name} v1.9.x installs the Kube-OVN `SecurityGroup` custom resource (`security-groups.kubeovn.io`, Kube-OVN `v1.16.2`). Confirm exact field-level schema and validation behavior with your engineering or support team before relying on edge-case rule inputs in production.
+
+[CAUTION]
+====
+Invalid or unexpected `SecurityGroup` rule values can fail silently instead of being rejected by API validation:
+
+* Unrecognized or differently cased `protocol` values (such as `gre` or `TCP`, tracked upstream in `kube-ovn#8074` and `kube-ovn#8075`) can produce address-only OVN ACL matches that allow traffic across all protocols from matching peers, creating unintended access.
+* A `policy` value other than `allow` (such as `deny` or an unrecognized string) can produce a `drop` ACL.
+* Comma-separated `remoteAddress` values (tracked upstream in `kube-ovn#7994`) can report as synced without installing the expected ACL.
+* Intra-group isolation depends on `allowSameGroupTraffic`, and ICMP rules do not use layer-4 port filters like TCP or UDP rules. Verify both behaviors in your v1.9 environment before deployment.
+====
 
 == Network policies
 
