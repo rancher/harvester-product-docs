@@ -1,6 +1,6 @@
 = Virtual Machine Isolation
 :description: Learn how to isolate virtual machines using subnet access control lists and Kubernetes network policies in a virtual switch network
-:revdate: 2026-10-07
+:revdate: 2026-12-07
 :page-revdate: {revdate}
 
 [NOTE]
@@ -15,7 +15,7 @@ Isolation between virtual machines is typically achieved using either VLANs (in 
 
 == Subnet ACLs
 
-For information about the schema and usage guidelines, see https://kubeovn.github.io/docs/v1.13.x/en/guide/subnet/#subnet-acl[Subnet ACL] and https://kubeovn.github.io/docs/v1.13.x/en/reference/kube-ovn-api/#acl[ACL API Reference] in the Kube-OVN documentation.
+For information about the schema and usage guidelines, see https://kubeovn.github.io/docs/v1.16.x/en/guide/subnet/#subnet-acl[Subnet ACL] and https://kubeovn.github.io/docs/v1.16.x/en/reference/kube-ovn-api/#acl[ACL API Reference] in the Kube-OVN documentation (aligned with Kube-OVN `v1.16.2` shipped in {harvester-product-name} v1.9.x).
 
 === Configuring subnet ACLs
 
@@ -156,6 +156,20 @@ Kube-OVN automatically adds the gateway address `172.20.10.1` to the `excludeIps
     vpc: vpc1
 ----
 
+== Security groups
+
+{harvester-product-name} v1.9.x installs the Kube-OVN `SecurityGroup` custom resource (`security-groups.kubeovn.io`, Kube-OVN `v1.16.2`). Confirm exact field-level schema and validation behavior with your engineering or support team before relying on edge-case rule inputs in production.
+
+[CAUTION]
+====
+Invalid or unexpected `SecurityGroup` rule values can fail silently instead of being rejected by API validation:
+
+* Unrecognized or differently cased `protocol` values (such as `gre` or `TCP`, tracked upstream in `kube-ovn#8074` and `kube-ovn#8075`) can result in address-only OVN ACL matches that permit traffic across all protocols from matching peers.
+* Policy values other than `allow` (such as `deny` or unrecognized strings) can result in `drop` behavior.
+* Comma-separated `remoteAddress` values (tracked upstream in `kube-ovn#7994`) can report as synced without installing the expected ACL.
+* Intra-group traffic behavior depends on `allowSameGroupTraffic`, and ICMP rules do not apply layer-4 port filters in the same manner as TCP or UDP rules.
+====
+
 == Network policies
 
 [CAUTION]
@@ -166,7 +180,7 @@ NetworkPolicy rules deny traffic by default. To avoid affecting other pods, ensu
 * Traffic is isolated using pod selectors and namespaces.
 ====
 
-For more information, see https://kubernetes.io/docs/concepts/services-networking/network-policies[Network Policies] in the Kubernetes documentation and https://kubeovn.github.io/docs/v1.13.x/en/guide/networkpolicy-log[NetworkPolicy Logging] in the Kube-OVN documentation.
+For more information, see https://kubernetes.io/docs/concepts/services-networking/network-policies[Network Policies] in the Kubernetes documentation and https://kubeovn.github.io/docs/v1.16.x/en/guide/networkpolicy-log[NetworkPolicy Logging] in the Kube-OVN documentation (Kube-OVN `v1.16.2`).
 
 === Configuring network policies
 
@@ -311,3 +325,13 @@ The following virtual machines are created in the `default` namespace and are at
     - Egress
 ----
 
+=== Denied-packet logging and observability
+
+When shipping logs to an external log aggregator or SIEM via `rancher-logging` (see xref:observability/logging.adoc[Logging]), verify which policy mechanism enforces the drop:
+
+* Kubernetes `NetworkPolicy` denials can emit logs through the `NetworkPolicy` logging path of Kube-OVNwhen configured, whereas `SecurityGroup` deny ACLs in Kube-OVN `v1.16.2` do not provide per-group denial logging (`kube-ovn#7846`) and `ovn.kubernetes.io/enable_log` does not enable logging on `SecurityGroup` deny rules.
+* Because `SecurityGroup` denials do not log dropped packets in Kube-OVN `v1.16.2`, blocked `SecurityGroup` traffic will not appear in SIEM log streams forwarded from cluster or node logs.
+
+=== Packet mirroring (SPAN)
+
+{harvester-product-name} does not currently provide a dedicated configuration guide for Kube-OVN packet mirroring in the networking documentation. Upstream Kube-OVN mirroring targets node-level network interfaces rather than virtual machine interfaces directly, and alternative OVN mirroring or encapsulation methods (such as local port mirroring or GRE/ERSPAN to external collectors) carry operational and node-routing caveats. Verify supported mirroring topologies with engineering before deploying packet capture in production.
