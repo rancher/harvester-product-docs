@@ -1,6 +1,6 @@
 = Virtual Private Cloud
 :description: Create and manage virtual private clouds (VPCs) with subnets, routing, NAT, and network policies in SUSE Virtualization with Kube-OVN
-:revdate: 2026-10-07
+:revdate: 2026-12-10
 :page-revdate: {revdate}
 
 [NOTE]
@@ -8,7 +8,7 @@
 *kubeovn-operator* is currently classified as _experimental_. While the add-on is undergoing further integration, many Kube-OVN networking features have reached general availability (GA) in {harvester-product-name} v1.9. For more information, see xref:add-ons/kubeovn-operator.adoc#_feature_maturity[Feature Maturity].
 ====
 
-A virtual private cloud (VPC) is a logically isolated network that provides full control over IP addresses, subnets, route tables, firewalls, and gateways within a cloud infrastructure. VPCs allow the secure and scalable deployment of virtualized resources such as compute, storage, and container services.
+A virtual private cloud (VPC) is a logically isolated network that provides full control over IP addresses, subnets, route tables, firewalls, and gateways within a cloud infrastructure. VPCs allow the secure and scalable deployment of virtualized resources such as compute, storage and container services.
 
 The following table outlines the key components of a VPC:
 
@@ -262,6 +262,11 @@ Example:
             provider: ovn-subnet-1.default.ovn
             vpc: ovn-cluster
 ----
++
+[CAUTION]
+====
+Specify only valid DHCPv4 option keys and syntax supported by your Kube-OVN version (for example, `dns_server=8.8.8.8` in Kube-OVN `v1.16.2`). An invalid key name or syntax (such as `dnsServers=[8.8.8.8]`) can be rejected by `ovn-controller` and disrupt DHCP lease assignment for virtual machines across the entire subnet. If virtual machines on the subnet fail to obtain DHCP configuration, inspect `ovn-controller.log` and verify the `dhcpV4Options` value.
+====
 +
 image::networking/subnet_dhcp_options.png[DHCPv4 options]
 +
@@ -544,7 +549,7 @@ Ensure the following:
 If a subnet uses a specific range that is not covered by the VPC CIDR, the associated static route cannot reach that subnet.
 ====
 
-For more information about VPC peering prerequisites and configuration, see https://kubeovn.github.io/docs/v1.13.x/en/vpc/vpc-peering[VPC Peering] in the Kube-OVN documentation.
+For more information about VPC peering prerequisites and configuration, see https://kubeovn.github.io/docs/v1.16.x/en/vpc/vpc-peering[VPC Peering] in the Kube-OVN documentation (aligned with Kube-OVN `v1.16.2` shipped in {harvester-product-name} v1.9.x).
 
 ==== Sample VPC peering configuration and verification
 
@@ -722,6 +727,12 @@ Answer: `169.254.0.0/16` is *not part* of the RFC 1918 private address space (`1
 ==== VPC peering limitation
 
 Peering only works between custom VPCs. Any attempt to establish a peering connection between the default VPC (`ovn-cluster`) and a custom VPC will fail.
+
+=== Packet mirroring and SPAN
+
+{harvester-product-name} v1.9 does not provide a dedicated UI workflow or documented support for packet mirroring or Switched Port Analyzer (SPAN) capture directly into a virtual machine sink (such as a packet-analysis virtual machine).
+
+Upstream Kube-OVN packet mirroring targets a node network interface rather than a virtual machine interface. Using native OVN local mirroring combined with GRE or ERSPAN encapsulation to a remote sink is an unsupported workaround subject to operational caveats—specifically, local mirroring applies only on the same node, and encapsulated GRE or ERSPAN traffic exits through the node management IP address. Contact SUSE support or engineering before deploying packet mirroring in production environments.
 
 == VPC topology
 

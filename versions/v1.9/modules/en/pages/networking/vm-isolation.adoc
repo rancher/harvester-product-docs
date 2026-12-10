@@ -1,6 +1,6 @@
 = Virtual Machine Isolation
 :description: Learn how to isolate virtual machines using subnet access control lists and Kubernetes network policies in a virtual switch network
-:revdate: 2026-10-07
+:revdate: 2026-12-10
 :page-revdate: {revdate}
 
 [NOTE]
@@ -15,7 +15,7 @@ Isolation between virtual machines is typically achieved using either VLANs (in 
 
 == Subnet ACLs
 
-For information about the schema and usage guidelines, see https://kubeovn.github.io/docs/v1.13.x/en/guide/subnet/#subnet-acl[Subnet ACL] and https://kubeovn.github.io/docs/v1.13.x/en/reference/kube-ovn-api/#acl[ACL API Reference] in the Kube-OVN documentation.
+For information about the schema and usage guidelines, see https://kubeovn.github.io/docs/v1.16.x/en/guide/subnet/#subnet-acl[Subnet ACL] and https://kubeovn.github.io/docs/v1.16.x/en/reference/kube-ovn-api/#acl[ACL API Reference] in the Kube-OVN documentation (aligned with Kube-OVN `v1.16.2` shipped in {harvester-product-name} v1.9.x).
 
 === Configuring subnet ACLs
 
@@ -156,6 +156,20 @@ Kube-OVN automatically adds the gateway address `172.20.10.1` to the `excludeIps
     vpc: vpc1
 ----
 
+== Security groups
+
+{harvester-product-name} v1.9.x installs the Kube-OVN `SecurityGroup` custom resource (`security-groups.kubeovn.io`, Kube-OVN `v1.16.2`). Confirm exact field-level schema and validation behavior with your engineering or support team before relying on edge-case rule inputs in production.
+
+[CAUTION]
+====
+Invalid or unexpected `SecurityGroup` rule values can fail silently instead of being rejected by API validation:
+
+* Unrecognized or differently cased `protocol` values (such as `gre` or `TCP`, tracked upstream in `kube-ovn#8074` and `kube-ovn#8075`) can produce address-only OVN ACL matches that allow traffic across all protocols from matching peers, creating unintended access.
+* A `policy` value other than `allow` (such as `deny` or an unrecognized string) can produce a `drop` ACL.
+* Comma-separated `remoteAddress` values (tracked upstream in `kube-ovn#7994`) can report as synced without installing the expected ACL, and invalid edits to an existing rule can leave the previously installed OVN ACL enforced without surfacing an error.
+* Intra-group isolation depends on `allowSameGroupTraffic`, and ICMP rules do not use layer-4 port filters like TCP or UDP rules. Verify both behaviors in your v1.9 environment before deployment.
+====
+
 == Network policies
 
 [CAUTION]
@@ -166,7 +180,7 @@ NetworkPolicy rules deny traffic by default. To avoid affecting other pods, ensu
 * Traffic is isolated using pod selectors and namespaces.
 ====
 
-For more information, see https://kubernetes.io/docs/concepts/services-networking/network-policies[Network Policies] in the Kubernetes documentation and https://kubeovn.github.io/docs/v1.13.x/en/guide/networkpolicy-log[NetworkPolicy Logging] in the Kube-OVN documentation.
+For more information, see https://kubernetes.io/docs/concepts/services-networking/network-policies[Network Policies] in the Kubernetes documentation and https://kubeovn.github.io/docs/v1.16.x/en/guide/networkpolicy-log[NetworkPolicy Logging] in the Kube-OVN documentation (aligned with Kube-OVN `v1.16.2` shipped in {harvester-product-name} v1.9.x).
 
 === Configuring network policies
 
@@ -311,3 +325,10 @@ The following virtual machines are created in the `default` namespace and are at
     - Egress
 ----
 
+== Denied-packet logging and observability
+
+When shipping logs to an external log aggregator or SIEM via `rancher-logging` (`Flow`/`ClusterFlow` and `Output`/`ClusterOutput` resources; see xref:observability/logging.adoc[Logging]), verify which policy mechanism enforces the drop:
+
+* Kubernetes `NetworkPolicy` denials can emit logs through the `NetworkPolicy` logging path of Kube-OVN when configured, whereas `SecurityGroup` shared deny-all ACLs in Kube-OVN `v1.16.2` retain `log: false` (`kube-ovn#7846`) and annotating a `SecurityGroup` with `ovn.kubernetes.io/enable_log: "true"` does not enable logging on `SecurityGroup` deny rules.
+* Because `SecurityGroup` denials do not log dropped packets in Kube-OVN `v1.16.2`, blocked `SecurityGroup` traffic does not appear in SIEM log streams forwarded from cluster or node logs.
+* For traffic capture and Switched Port Analyzer (SPAN) limitations on overlay networks, see xref:networking/kubeovn-vpc.adoc#_packet_mirroring_span[Packet mirroring and SPAN].
