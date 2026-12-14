@@ -1,6 +1,6 @@
 = VPC NAT Gateway
 :description: Create a VPC NAT gateway to enable external connectivity and manage traffic between overlay networks and external subnets
-:revdate: 2026-10-07
+:revdate: 2026-12-15
 :page-revdate: {revdate}
 
 [NOTE]
@@ -61,13 +61,45 @@ image::networking/vpc-nat-config.png[Creating a VPC NAT gateway]
 . On the *Basic* tab, configure the following settings:
 +
 ** *Internal Tenant Network*: Name of the internal tenant network (for example, `vswitchinternal`)
-** *VPC* VPC of the internal tenant network subnet (for example, `commonvpc`)
+** *VPC*: VPC of the internal tenant network subnet (for example, `commonvpc`)
 ** *Subnet*: Subnet of the internal tenant network (for example, `subnetinternal`)
-** *LAN IP*: Gateway IP address of the internal tenant network
+** *LAN IP*: An unused IP address in the subnet of the internal tenant network, other than the gateway IP address of the subnet (for example, `172.20.10.254` in `172.20.10.0/24`).
++
+image::networking/networking/vpc-nat-gw/natgw1.png[]
++
+[IMPORTANT]
+====
+As of v1.10.0, you cannot use the gateway IP address of the subnet (for example, `172.20.10.1`) as the *LAN IP*. Use any other unused IP address in the subnet, and then use the same address as the next hop of the xref:_add_a_static_route_to_the_vpc[VPC static route].
+====
 
 . On the *External Subnets* tab, specify the subnet of the underlay external network (for example, `subnetexternal`).
 
 . Click *Create*.
+
+=== Add a Static Route to the VPC
+
+Add a static route to the VPC so that traffic from the internal tenant subnet goes to the LAN IP of the VPC NAT gateway.
+
+. Go to *Networks > Virtual Private Cloud*.
+. Select the VPC (for example, `commonvpc`), and then select *⋮ > Edit YAML*.
+. Add the following static route under `spec`: 
++
+[,yaml]
+----
+spec:
+  staticRoutes:
+    - cidr: 172.20.10.0/24
+      nextHopIP: 172.20.10.254
+      policy: policySrc
+----
++
+* `cidr`: CIDR of the internal tenant subnet
+* `nextHopIP`: LAN IP of the VPC NAT gateway
+* `policy`: `policySrc` matches the traffic by its source address
++
+image::networking/networking/vpc-nat-gw/natgw2.png[]
+
+. Click *Save*. 
 
 === Verification and sample output
 
@@ -106,7 +138,7 @@ kubectl get statefulset -n kube-system vpc-nat-gw-gw1 -o yaml
             k8s.v1.cni.cncf.io/networks: default/vswitchinternal, kube-system/vswitchexternal
             ovn.kubernetes.io/vpc_nat_gw: gw1
             vswitchexternal.kube-system.ovn.kubernetes.io/routes: '[{"dst":"0.0.0.0/0","gw":"10.115.55.254"}]'
-            vswitchinternal.default.ovn.kubernetes.io/ip_address: 172.20.10.1
+            vswitchinternal.default.ovn.kubernetes.io/ip_address: 172.20.10.254
             vswitchinternal.default.ovn.kubernetes.io/logical_switch: subnetinternal
             vswitchinternal.default.ovn.kubernetes.io/routes: '[{"dst":"10.55.0.0/16","gw":"172.20.10.1"}]'
           labels:
@@ -188,7 +220,7 @@ kubectl get statefulset -n kube-system vpc-nat-gw-gw1 -o yaml
                             "name": "default/vswitchinternal",
                             "interface": "net1",
                             "ips": [
-                                "172.20.10.1"
+                                "172.20.10.254"
                             ],
                             "mac": "22:02:d9:04:e7:bb",
                             "dns": {}
@@ -222,7 +254,7 @@ kubectl get statefulset -n kube-system vpc-nat-gw-gw1 -o yaml
 vswitchinternal.default.ovn.kubernetes.io/allocated: true
                       vswitchinternal.default.ovn.kubernetes.io/cidr: 172.20.10.0/24
                       vswitchinternal.default.ovn.kubernetes.io/gateway: 172.20.10.1
-                      vswitchinternal.default.ovn.kubernetes.io/ip_address: 172.20.10.1
+                      vswitchinternal.default.ovn.kubernetes.io/ip_address: 172.20.10.254
                       vswitchinternal.default.ovn.kubernetes.io/logical_router: commonvpc
                       vswitchinternal.default.ovn.kubernetes.io/logical_switch: subnetinternal
                       vswitchinternal.default.ovn.kubernetes.io/mac_address: 22:02:d9:04:e7:bb
@@ -295,7 +327,7 @@ vswitchinternal.default.ovn.kubernetes.io/allocated: true
            valid_lft forever preferred_lft forever
     9728: net1@if9729: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1450 qdisc noqueue state UP group default
         link/ether 22:02:d9:04:e7:bb brd ff:ff:ff:ff:ff:ff link-netnsid 0
-        inet 172.20.10.1/24 brd 172.20.10.255 scope global net1
+        inet 172.20.10.254/24 brd 172.20.10.255 scope global net1
            valid_lft forever preferred_lft forever
         inet6 fe80::2002:d9ff:fe04:e7bb/64 scope link proto kernel_ll
            valid_lft forever preferred_lft forever
@@ -312,7 +344,7 @@ vswitchinternal.default.ovn.kubernetes.io/allocated: true
     10.55.0.0/16 via 172.20.10.1 dev net1
     10.115.48.0/21 dev net2 proto kernel scope link src 10.115.48.6
     169.254.1.1 dev eth0 scope link
-    172.20.10.0/24 dev net1 proto kernel scope link src 172.20.10.1
+    172.20.10.0/24 dev net1 proto kernel scope link src 172.20.10.254
     172.30.0.0/24 via 172.20.10.1 dev net1
 ----
 
