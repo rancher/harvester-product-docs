@@ -1,6 +1,6 @@
 = Upgrades
 :description: Find supported upgrade paths and procedures for SUSE Virtualization, including Rancher upgrades and virtual machine migration during upgrades
-:revdate: 2026-11-17
+:revdate: 2026-12-15
 :page-revdate: {revdate}
 
 {harvester-product-name} is adopting a new lifecycle strategy that simplifies version management and upgrades. This strategy includes the following:
@@ -252,6 +252,14 @@ NICs that connect to a PCI bridge might be renamed after an upgrade. Please chec
 Starting with v1.7.0, {harvester-product-name} uses a deployment-based upgrade repository instead of a virtual machine-based approach to improve performance and reliability. For more information, see https://github.com/harvester/harvester/issues/7101[issue #7101].
 ====
 
+=== Upgrade repository storage
+
+If your cluster is already running Harvester v1.10 or later, use *Upgrade Storage Class* to choose where Harvester stores the ISO for this upgrade. For an online upgrade, open *Dashboard* > *Upgrade* and choose the class in the upgrade dialog. For an xref:_prepare_an_air_gapped_upgrade[air-gapped upgrade], choose the class under *Upload New Image*. This choice does not change the cluster's default StorageClass.
+
+If you submit an Upgrade without specifying a StorageClass or an existing upgrade image, Harvester uses the Kubernetes default StorageClass. If neither is specified and no default StorageClass exists, Harvester rejects the request before the upgrade starts.
+
+The StorageClass must provision a `ReadWriteOnce` (RWO) PVC with `Filesystem` volume mode that remains available while nodes drain. Raw `Block` volumes are not supported for the upgrade repository.
+
 . On the {harvester-product-name} UI *Dashboard* screen, click *Upgrade*.
 +
 The *Upgrade* button appears whenever a new version that you can upgrade to becomes available.
@@ -265,6 +273,12 @@ image::upgrade/upgrade_button.png[]
 If you require customizations, see <<#_customizing_version>>.
 +
 image::upgrade/upgrade_select_version.png[]
+
+. If the *Upgrade Storage Class* field is available, keep the preselected class or choose a different eligible class. The UI preselects the Kubernetes default StorageClass only if it is eligible. If the field is shown but empty, select an eligible class before starting the upgrade. For an online upgrade, the selected class is stored on the Upgrade resource in the `harvesterhci.io/upgrade-storage-class` annotation.
++
+For example, if `nfs-csi` is the cluster's default StorageClass and is eligible, the dialog preselects it as shown below. To store the ISO on {longhorn-product-name} instead, select `harvester-longhorn` if it is eligible. The cluster's default StorageClass stays `nfs-csi`.
++
+image::upgrade/online-upgrade-storage-class.png[Online Upgrade Storage Class selector with the default nfs-csi class selected]
 
 . Click the progress indicator (circular icon) to view the status of each related process.
 +
@@ -317,7 +331,7 @@ The {harvester-product-name} UI includes a dedicated screen for importing an upg
 
 . Select *Upload New Image*.
 
-. Specify a name for the image.
+. Specify a name for the image and, if the *Upgrade Storage Class* field is available, select an eligible class.
 
 . Select a source type.
 +
@@ -325,6 +339,10 @@ The {harvester-product-name} UI includes a dedicated screen for importing an upg
 ** *URL*: Specify the URL of the target ISO file (for example, `+http://10.10.0.1/harvester.iso+`).
 
 . Click *Upgrade*.
+
+image::upgrade/air-gapped-upgrade-storage-class.png[]
+
+The selected class is stored on the new `VirtualMachineImage` as `spec.targetStorageClassName`; this air-gapped flow does not add the `harvesterhci.io/upgrade-storage-class` annotation to the Upgrade resource. Click *Upgrade* once the upload or download is complete.
 
 [NOTE]
 ====
@@ -351,15 +369,15 @@ Assume the file is hosted at `+http://10.10.0.1/harvester.iso+`.
 +
 [,yaml]
 ----
-  apiVersion: harvesterhci.io/v1beta1
-  kind: Version
-  metadata:
-    name: v1.5.0
-    namespace: harvester-system
-  spec:
-    isoChecksum: <SHA-512 checksum of the ISO>
-    isoURL: http://10.10.0.1/harvester.iso  # change to local ISO URL
-    releaseDate: '20250425'
+apiVersion: harvesterhci.io/v1beta1
+kind: Version
+metadata:
+  name: v1.5.0
+  namespace: harvester-system
+spec:
+  isoChecksum: <SHA-512 checksum of the ISO>
+  isoURL: http://10.10.0.1/harvester.iso  # change to local ISO URL
+  releaseDate: '20250425'
 ----
 +
 Assume the file is hosted at `+http://10.10.0.1/version.yaml+`. If you require customizations, see <<#_customizing_version>>.
