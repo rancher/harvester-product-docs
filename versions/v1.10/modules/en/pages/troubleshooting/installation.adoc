@@ -1,6 +1,6 @@
 = Installation Issues
 :description: Troubleshoot failed installations by checking hardware requirements, modifying cluster tokens, and collecting logs
-:revdate: 2026-10-01
+:revdate: 2026-12-15
 :page-revdate: {revdate}
 
 The following sections contain tips to troubleshoot or get assistance with failed installations.
@@ -17,9 +17,30 @@ Users can press the key combination `CTRL + ALT + F2` to switch to another TTY a
 
 * Check that your hardware meets the xref:installation-setup/requirements.adoc#_hardware_requirements[minimum requirements] to complete installation.
 
+== Expected state when skipping the Longhorn default disk
+
+On a node installed with `install.skipLonghornDefaultDisk: true`, the following state is expected and does not indicate an installation failure:
+
+* No partition is labeled `HARV_LH_DEFAULT`.
+* `/var/lib/harvester/defaultdisk` does not exist.
+* The node does not have the `node.longhorn.io/create-default-disk=true` default-disk creation label.
+
+Use the following commands to inspect the disk layout and StorageClasses:
+
+[,shell]
+----
+lsblk -o NAME,LABEL,SIZE
+kubectl get storageclass
+kubectl get storageclass vmstate-persistence
+----
+
+The `kubectl get storageclass` output identifies the Kubernetes default StorageClass. If no default StorageClass exists, configure one before enabling xref:observability/monitoring.adoc#_prerequisite_kubernetes_default_storageclass[Monitoring] or xref:add-ons/rancher-k3k.adoc#_prerequisite_kubernetes_default_storageclass[K3K]. To xref:upgrades/upgrades.adoc#_upgrade_repository_storage[start an upgrade] without a default StorageClass, select an eligible StorageClass or use an existing upgrade image. If `vmstate-persistence` is missing, configure it before enabling persistent EFI or vTPM state.
+
+Do not repartition the installation disk to recover the skipped space. To add Longhorn capacity, follow [Multi-disk Management](../host/host.md#multi-disk-management). Adding a disk does not automatically recreate `harvester-longhorn` or `vmstate-persistence`; configure the required StorageClasses explicitly.
+
 == Stuck in `+Loading images. This may take a few minutes...+`
 
-Because the system doesn't have a default route, your installer may become "stuck" in this state. You can check your route status by executing the following command:
+Because the system does not have a default route, your installer may become "stuck" in this state. You can check your route status by executing the following command:
 
 [,shell]
 ----
@@ -35,7 +56,7 @@ For more information, see xref:installation-setup/methods/pxe-boot-install.adoc#
 == Modifying cluster token on agent nodes
 
 When an agent node fails to join the cluster, it can be related to the cluster token not being identical to the server node token.
-In order to confirm the issue, connect to your agent node (i.e. with xref:troubleshooting/operating-system.adoc#_how_to_log_in_to_a_harvester_node[SSH]) and check the `rancherd` service log with the following command:
+To confirm the issue, connect to your agent node (that is, with xref:troubleshooting/operating-system.adoc#_how_to_log_in_to_a_harvester_node[SSH]) and check the `rancherd` service log with the following command:
 
 [,shell]
 ----

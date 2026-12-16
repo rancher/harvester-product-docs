@@ -1,6 +1,6 @@
 = Longhorn V2 Data Engine
 :description: Enable the Longhorn V2 Data Engine to create new storage volumes and images with reduced I/O latency and increased performance
-:revdate: 2025-07-16
+:revdate: 2026-12-15
 :page-revdate: {revdate}
 
 The Longhorn V2 Data Engine harnesses the power of the Storage Performance Development Kit (SPDK) to significantly reduce I/O latency while boosting IOPS and throughput. The result is a high-performance storage solution that is capable of meeting diverse workload demands.
@@ -30,8 +30,9 @@ The Longhorn V2 Data Engine currently does not support the following operations:
 * Volume expansion
 ====
 
-* {harvester-product-name} cannot create and restore snapshots of V2 volumes because the functionality relies on volume cloning.
-* SSDs and other non-NVMe disks are managed using the SPDK AIO bdev driver, which does not support the unmap operation. If you are using non-NVMe disks, avoid trimming the filesystem because this results in I/O errors and paused virtual machines. For example, when creating an ext4 filesystem on a Linux virtual machine, use `mkfs.ext4 -E nodiscard /dev/vdb` (assuming `/dev/vdb` is your device path). On Windows virtual machines, you can disable trimming for NTFS by running the command `fsutil behavior set disabledeletenotify NTFS 1`.
+* {harvester-product-name} does not support VM backups if any volume uses Longhorn V2. VM backups remain supported for virtual machines that use only Longhorn V1 volumes.
+* Snapshots of V2 volumes cannot be created because snapshot and restoration functionality in {harvester-product-name} relies on volume cloning.
+* SSDs and other non-NVMe disks are managed using the SPDK AIO bdev driver, which does not support the unmap operation. If you are using non-NVMe disks, avoid trimming the file system because this results in I/O errors and paused virtual machines. For example, when creating an ext4 file system on a Linux virtual machine, use `mkfs.ext4 -E nodiscard /dev/vdb` (assuming `/dev/vdb` is your device path). On Windows virtual machines, you can disable trimming for NTFS by running the command `fsutil behavior set disabledeletenotify NTFS 1`.
 
 == Usage
 
@@ -115,3 +116,16 @@ If you are using the SPDK NVMe bdev driver (specifically, if disks were added us
 This step may take some time, depending on the amount of data that must be copied.
 
 . Delete the original volumes and exported images.
+
+== Backing Up Virtual Machines
+
+[CAUTION]
+====
+The Longhorn V2 Data Engine remains a *Technical Preview* feature in {harvester-product-name} v1.10 and is not generally available (GA).
+====
+
+{harvester-product-name} supports only xref:virtual-machines/backup-restore.adoc#_vm_snapshot_restore[local VM snapshots] for virtual machines with any Longhorn V2 volume. Requests to create VM backups for these virtual machines are rejected.
+
+Virtual machines using only Longhorn V1 volumes can still use *Native* backups. For compatible third-party CSI storage, use xref:virtual-machines/backup-restore.adoc#_restic_and_kopia_backups[Third-Party Backup and Restore].
+
+Local snapshots remain in the cluster and are not copied to a backup target.

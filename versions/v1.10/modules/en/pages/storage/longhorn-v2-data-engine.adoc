@@ -1,6 +1,6 @@
 = Longhorn V2 Data Engine
 :description: Enable the Longhorn V2 Data Engine to create new storage volumes and images with reduced I/O latency and increased performance
-:revdate: 2026-10-21
+:revdate: 2026-12-16
 :page-revdate: {revdate}
 
 The Longhorn V2 Data Engine harnesses the power of the Storage Performance Development Kit (SPDK) to significantly reduce I/O latency while boosting IOPS and throughput. The result is a high-performance storage solution that is capable of meeting diverse workload demands.
@@ -15,7 +15,7 @@ The Longhorn V2 Data Engine is a *Technical Preview* feature. Test the feature e
 Every node with an active Longhorn V2 Data Engine requires the following dedicated resources:
 
 * 2 CPU cores for use by the Longhorn instance-manager pod
-* 2 GiB RAM (allocated as 1024 × 2 MiB huge pages)
+* 2 GiB RAM (allocated as 1024 × 2 MiB hugepages)
 * At least one local NVMe disk for data storage
 
 == Limitations
@@ -34,9 +34,11 @@ The Longhorn V2 Data Engine is only available for newly created volumes and imag
 
 . Set `longhorn-v2-data-engine-enabled` to `true`.
 +
-{harvester-product-name} automatically loads the kernel modules required by the Longhorn V2 Data Engine, and attempts to allocate 1024 × 2 MiB-sized huge pages (for example, 2 GiB of RAM) on all nodes. 
+{harvester-product-name} automatically loads the kernel modules required by the Longhorn V2 Data Engine and attempts to allocate 1024 × 2 MiB hugepages (totaling 2 GiB of RAM) on all nodes.
 +
-Changing this setting automatically restarts RKE2 on all nodes but does not affect running virtual machine workloads.
+Hugepage allocation automatically restarts RKE2 on all nodes but does not affect running virtual machine workloads.
++
+Starting with v1.10.0, disabling a previously enabled Longhorn V2 Data Engine does not automatically deallocate hugepages. Hugepages must be deallocated manually if required. For more information, see xref:hosts/hosts.adoc#_allocating_and_deallocating_static_hugepages[Allocating and Deallocating Static Hugepages].
 +
 [TIP]
 ====
@@ -71,6 +73,19 @@ Set the `Provisioner` to `Longhorn V2 (CSI)`.
 * Images (on the *Images* screen)
 +
 Volumes and images created using the new StorageClass are backed by the Longhorn V2 Data Engine.
+
+== Backing Up Virtual Machines
+
+[CAUTION]
+====
+The Longhorn V2 Data Engine remains a *Technical Preview* feature in {harvester-product-name} v1.10 and is not generally available (GA).
+====
+
+{harvester-product-name} supports only xref:virtual-machines/backup-restore.adoc#_vm_snapshot_restore[local VM snapshots] for virtual machines with any Longhorn V2 volume. Requests to create VM backups for these virtual machines are rejected.
+
+Virtual machines using only Longhorn V1 volumes can still use *Native* backups. For compatible third-party CSI storage, use see xref:virtual-machines/backup-restore.adoc#_restic_and_kopia_backups[Third-Party Backup and Restore].
+
+Local snapshots remain in the cluster and are not copied to a backup target.
 
 [#_cpu_config_cpu_pinned_vms]
 == CPU core configuration with CPU-pinned virtual machines

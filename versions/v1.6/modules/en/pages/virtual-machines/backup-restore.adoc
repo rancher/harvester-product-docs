@@ -1,6 +1,6 @@
 = Virtual Machine Backup, Snapshot & Restore
 :description: Create, manage, and restore virtual machine backups and snapshots using the backup target and restore options
-:revdate: 2025-12-31
+:revdate: 2026-12-16
 :page-revdate: {revdate}
 
 == Virtual Machine Backup & Restore
@@ -119,6 +119,15 @@ network:
 The restored virtual machine retains the machine ID of the original virtual machine. If `dhcp-identifier: mac` is not specified, the restored virtual machine receives the same IP address from the DHCP server because `netplan` uses the machine ID as the DHCP client identifier by default. This is why you must configure the `network` settings before creating backups of virtual machines running Ubuntu. Failure to do so may result in unexpected behavior and potential network conflicts.
 ====
 
+[CAUTION]
+====
+{harvester-product-name} does not support VM backups if any volume uses Longhorn V2. VM backups remain supported for virtual machines that use only Longhorn V1 volumes.
+
+For Longhorn V2 volumes, deleting the latest backup of a virtual machine or enabling the Longhorn setting https://documentation.suse.com/cloudnative/storage/latest/en/longhorn-system/settings.html#_auto_cleanup_snapshot_when_delete_backup[Auto Cleanup Snapshot When Delete Backup] blocks all subsequent operations on related volumes. This is a https://github.com/longhorn/longhorn/issues/9064[#9064] that affects operations such as volume snapshots, backups and live migration.
+
+No viable workaround is currently available. Resolving the blocked state requires deleting the affected volume to restore Longhorn Manager functionality.
+====
+
 === Restore a new virtual machine using a backup
 
 . Go to the `VM Backups` page.
@@ -149,7 +158,7 @@ Users can now restore a new virtual machine on another cluster by leveraging the
 
 ==== Prerequisites
 
-* v1.4.0 and later: The controller automatically syncs the virtual machine images with the new cluster, except when a virtual machine image with the same name or display name already exists on the new cluster.
+* v1.4.0 and later: {harvester-product-name} can automatically back up VMImages to the remote backup target. Both the backup and restore clusters must be running {harvester-product-name} v1.4.0 or later, and should not have VMImages with duplicate names or display names. Sync is skipped for a VMImage if one already exists with the same name or display name. The controller also syncs each VMImage's associated StorageClass. The backup target Refresh Interval setting affects how frequently {harvester-product-name} discovers existing VMBackups and VMImages from the remote backup target. See xref:_configure_backup_target[Configure Backup Target].
 +
 * Earlier than v1.4.0: You must upload and configure the virtual machine images on the <<Upload the same virtual machine images to a new cluster,new cluster>>. Ensure that the image names and configuration are identical so that the virtual machines can be restored.
 
@@ -317,7 +326,7 @@ image::vm/edit-quota-vm-save.png[]
 +
 image::vm/edit-quota-vm-read.png[]
 
-== Filesystem freeze for virtual machine backups and snapshots
+== File system freeze for virtual machine backups and snapshots
 
 When a guest virtual machine is connected with the *QEMU Guest Agent*, the {harvester-product-name} controller performs filesystem freeze operations through Kubevirt's https://github.com/kubevirt/kubevirt/blob/main/docs/freeze.md#virt-freezer[virt-freezer] application to ensure filesystem consistency during virtual machine backups and snapshots.
 
@@ -325,11 +334,11 @@ This feature is particularly valuable for virtual machines with high I/O activit
 
 === Prerequisites
 
-Filesystem freeze and thaw functionality depends on virtual machine configuration, which is _not controlled by {harvester-product-name}_. You must ensure that virtual machines are configured correctly and support the required libvirt commands.
+File system freeze and thaw functionality depends on virtual machine configuration, which is _not controlled by {harvester-product-name}_. You must ensure that virtual machines are configured correctly and support the required libvirt commands.
 
 * *Red Hat Enterprise Linux (RHEL)* and *SUSE Linux Enterprise (SLE) Micro*: These systems may lack sufficient permissions for filesystem freeze operations by default. You may be required to create custom SELinux policies.
 
-* *Windows*: Filesystem freeze operations are available on these systems only when the Volume Shadow Copy Service (VSS) service is enabled.
+* *Windows*: File system freeze operations are available on these systems only when the Volume Shadow Copy Service (VSS) service is enabled.
 
 [NOTE]
 ====
